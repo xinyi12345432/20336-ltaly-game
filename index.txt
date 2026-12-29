@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>義大利披薩跑酷大冒險 | Italy Pizza Runner</title>
+  <style>
+    :root {
+      --bg-cream: #FFF8EE;
+      --olive: #4A6B46;
+      --olive-dark: #2F472C;
+      --terracotta: #D95D39;
+      --terracotta-dark: #A93E20;
+      --sun-gold: #F4B41A;
+      --vespa-red: #E63946;
+      --ink: #23272A;
+      --card-bg: rgba(255, 250, 242, 0.94);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      background: linear-gradient(180deg, #68B5E8 0%, #BFE6F7 48%, #FCE3A6 72%, var(--bg-cream) 100%);
+      color: var(--ink);
+    }
+
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    canvas#gameCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* 頂部 HUD */
+    .hud-top {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 920px;
+      padding: 12px 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: var(--card-bg);
+      border: 2px solid rgba(74, 107, 70, 0.25);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 4px 12px rgba(35, 39, 42, 0.1);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill strong {
+      color: var(--terracotta-dark);
+      font-size: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lives-pill {
+      letter-spacing: 2px;
+      font-size: 16px;
+    }
+
+    .sound-btn {
+      pointer-events: auto;
+      background: var(--card-bg);
+      border: 2px solid var(--olive);
+      color: var(--olive-dark);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(35, 39, 42, 0.1);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .sound-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* 地理題目橫幅（15秒倒數與進度條） */
+    .quiz-banner {
+      display: none;
+      background: rgba(255, 252, 245, 0.97);
+      border: 3px solid var(--sun-gold);
+      border-radius: 18px;
+      padding: 12px 16px;
+      box-shadow: 0 8px 24px rgba(35, 39, 42, 0.18);
+    }
+
+    .quiz-banner.active {
+      display: block;
+      animation: popIn 0.25s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: translateY(-8px) scale(0.98); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .quiz-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--olive-dark);
+    }
+
+    .timer-badge {
+      background: #FFF0CC;
+      color: #9A4E00;
+      border: 1px solid var(--sun-gold);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+    }
+
+    .quiz-question {
+      font-size: clamp(16px, 2.4vw, 20px);
+      font-weight: 800;
+      line-height: 1.35;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+
+    .quiz-progress-track {
+      width: 100%;
+      height: 10px;
+      background: #ECE3D2;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(35, 39, 42, 0.08);
+    }
+
+    .quiz-progress-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--olive), #80A94E);
+      transition: width 0.08s linear, background 0.25s ease;
+    }
+
+    /* 底部操作提示與觸控按鈕 */
+    .hud-bottom {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 600px;
+      padding: 0 16px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .controls-row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .ctrl-btn {
+      pointer-events: auto;
+      flex: 1;
+      max-width: 160px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      background: rgba(74, 107, 70, 0.88);
+      color: #FFFDF8;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(35, 39, 42, 0.22);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.94);
+      background: var(--olive-dark);
+    }
+
+    .hint-text {
+      background: rgba(255, 250, 242, 0.82);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--olive-dark);
+    }
+
+    /* 開始與結束畫面覆蓋層 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(35, 39, 42, 0.42);
+      backdrop-filter: blur(4px);
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-cream);
+      border: 4px solid var(--terracotta);
+      border-radius: 26px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(35, 39, 42, 0.32);
+      animation: popIn 0.3s ease-out;
+    }
+
+    .flag-stripe {
+      display: flex;
+      height: 8px;
+      width: 120px;
+      margin: 0 auto 14px;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .flag-stripe span:nth-child(1) { flex: 1; background: #009246; }
+    .flag-stripe span:nth-child(2) { flex: 1; background: #FFFFFF; border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; }
+    .flag-stripe span:nth-child(3) { flex: 1; background: #CE2B37; }
+
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 5vw, 32px);
+      font-weight: 900;
+      color: var(--terracotta-dark);
+      line-height: 1.2;
+    }
+
+    .modal-subtitle {
+      margin: 0 0 18px;
+      font-size: 15px;
+      color: var(--olive-dark);
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    .rules-list {
+      text-align: left;
+      background: #FFFDF8;
+      border: 2px dashed rgba(74, 107, 70, 0.3);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--ink);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .stat-box {
+      background: #FFFDF8;
+      border: 2px solid rgba(244, 180, 26, 0.45);
+      border-radius: 16px;
+      padding: 12px 8px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--olive-dark);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--terracotta-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--terracotta) 0%, var(--terracotta-dark) 100%);
+      color: #FFFFFF;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(169, 62, 32, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(169, 62, 32, 0.45);
+    }
+
+    .primary-btn:active {
+      transform: translateY(1px);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <!-- 遊戲主畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 頂部 HUD -->
+    <div class="hud-top">
+      <div class="hud-row">
+        <div class="hud-group">
+          <div class="pill">🏆 分數 <strong id="scoreEl">0</strong></div>
+          <div class="pill lives-pill" id="livesEl" aria-label="生命值">❤️❤️❤️</div>
+          <div class="pill">🔥 連擊 <strong id="comboEl">0</strong></div>
+          <div class="pill">🗺️ 題數 <strong id="quizCountEl">0</strong></div>
+        </div>
+        <button id="soundBtn" class="sound-btn" type="button">🔊 音效：開</button>
+      </div>
+
+      <!-- 地理選擇題橫幅（15秒倒數） -->
+      <div id="quizBanner" class="quiz-banner" aria-live="polite">
+        <div class="quiz-header">
+          <span>🇮🇹 義大利地理快問快答｜騎進正確車道閘門！</span>
+          <span id="timerBadge" class="timer-badge">15.0s</span>
+        </div>
+        <div id="quizQuestion" class="quiz-question">題目載入中...</div>
+        <div class="quiz-progress-track">
+          <div id="quizProgressFill" class="quiz-progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部觸控按鈕與提示 -->
+    <div class="hud-bottom">
+      <div class="controls-row">
+        <button id="leftBtn" class="ctrl-btn" type="button">⬅️ 左轉</button>
+        <button id="rightBtn" class="ctrl-btn" type="button">右轉 ➡️</button>
+      </div>
+      <div class="hint-text">鍵盤 ← / → 或 A / D・觸控滑動或點擊按鈕切換車道</div>
+    </div>
+
+    <!-- 開始畫面 -->
+    <div id="startOverlay" class="overlay">
+      <div class="modal-card">
+        <div class="flag-stripe"><span></span><span></span><span></span></div>
+        <h1 class="modal-title">義大利披薩跑酷大冒險</h1>
+        <p class="modal-subtitle">Italy Pizza Runner • 騎上紅色偉士牌，一邊送披薩一邊闖蕩義大利地理！</p>
+        <div class="rules-list">
+          🍕 <strong>收集披薩：</strong>每片披薩 +50 分（連擊有加成）<br />
+          🚧 <strong>閃避路障：</strong>撞到施工路障會扣 1 顆愛心<br />
+          🗺️ <strong>地理閘門：</strong>出現題目時有 <strong>15 秒</strong> 思考，騎進對應的正確答案車道獲得 <strong>+250 分</strong> 與加速特效！<br />
+          🎮 <strong>操作方式：</strong>鍵盤方向鍵 / A / D、觸控滑動或點擊底部按鈕
+        </div>
+        <button id="startBtn" class="primary-btn" type="button">出發送披薩！🛵</button>
+      </div>
+    </div>
+
+    <!-- 遊戲結束結算畫面 -->
+    <div id="endOverlay" class="overlay hidden">
+      <div class="modal-card">
+        <div class="flag-stripe"><span></span><span></span><span></span></div>
+        <h2 class="modal-title">外送任務完成！</h2>
+        <p id="endSubtitle" class="modal-subtitle">Mamma Mia！這趟義大利冒險表現太棒了！</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">最終分數</div>
+            <div id="finalScore" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">答對題數</div>
+            <div id="finalCorrect" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">收集披薩</div>
+            <div id="finalPizzas" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">最高連擊</div>
+            <div id="finalMaxCombo" class="stat-value">0</div>
+          </div>
+        </div>
+        <button id="restartBtn" class="primary-btn" type="button">再挑戰一次！🔄</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. 義大利地理知識題庫
+    // =========================================================
+    const QUIZ_BANK = [
+      {
+        question: "義大利的首都是哪一座歷史名城？",
+        options: ["米蘭", "羅馬", "拿坡里"],
+        answer: 1
+      },
+      {
+        question: "以運河、貢多拉小船聞名的「水都」是哪裡？",
+        options: ["威尼斯", "佛羅倫斯", "都靈"],
+        answer: 0
+      },
+      {
+        question: "文藝復興的發源地，擁有聖母百花大教堂的是哪座城市？",
+        options: ["熱那亞", "波隆那", "佛羅倫斯"],
+        answer: 2
+      },
+      {
+        question: "經典「瑪格麗特披薩」的誕生地是哪一座南方城市？",
+        options: ["米蘭", "拿坡里", "維羅納"],
+        answer: 1
+      },
+      {
+        question: "被譽為世界時尚與設計之都的北義大利大城是？",
+        options: ["米蘭", "比薩", "巴勒摩"],
+        answer: 0
+      },
+      {
+        question: "著名的「比薩斜塔」位於義大利哪一個大區？",
+        options: ["西西里島", "倫巴第", "托斯卡尼"],
+        answer: 2
+      },
+      {
+        question: "位於義大利「靴子尖端」前方的地中海最大島嶼是？",
+        options: ["西西里島", "薩丁尼亞島", "卡布里島"],
+        answer: 0
+      },
+      {
+        question: "橫亙在義大利北端，成為天然國界的壯麗山脈是？",
+        options: ["安地斯山脈", "阿爾卑斯山脈", "喜馬拉雅山脈"],
+        answer: 1
+      },
+      {
+        question: "古羅馬競技場（Colosseum）坐落於哪一座城市？",
+        options: ["羅馬", "威尼斯", "拿坡里"],
+        answer: 0
+      },
+      {
+        question: "公元 79 年被維蘇威火山灰掩埋的古城是哪裡？",
+        options: ["米蘭", "龐貝", "都靈"],
+        answer: 1
+      },
+      {
+        question: "義大利國土在地圖上的外型最像什麼日常物品？",
+        options: ["雨傘", "長筒靴子", "咖啡杯"],
+        answer: 1
+      },
+      {
+        question: "哪一座位於義大利境內、面積最小的主權國家是天主教中心？",
+        options: ["摩納哥", "安道爾", "梵蒂岡"],
+        answer: 2
+      },
+      {
+        question: "著名的《羅密歐與茱麗葉》故事舞台位於哪一座城市？",
+        options: ["維羅納", "比薩", "巴勒摩"],
+        answer: 0
+      },
+      {
+        question: "貫穿義大利半島中南部的山脈稱為什麼？",
+        options: ["落磯山脈", "亞平寧山脈", "庇里牛斯山脈"],
+        answer: 1
+      },
+      {
+        question: "位於義大利西岸、臨近地中海的哪片海以藍寶石海岸著稱？",
+        options: ["第勒尼安海", "波羅的海", "紅海"],
+        answer: 0
+      }
+    ];
+
+    const PRAISE_WORDS = ["Bravissimo!", "Perfetto!", "太棒了！", "Bellissimo!", "神準回答！"];
+
+    // =========================================================
+    // 2. Web Audio API 音效系統（無須外部音檔）
+    // =========================================================
+    class SoundFX {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        return this.enabled;
+      }
+
+      playTone(freq, duration, type = "sine", volume = 0.14, delay = 0) {
+        if (!this.enabled) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      pizza() {
+        this.playTone(660, 0.09, "triangle", 0.12, 0);
+        this.playTone(990, 0.14, "triangle", 0.14, 0.06);
+      }
+
+      correct() {
+        this.playTone(523.25, 0.12, "triangle", 0.16, 0);
+        this.playTone(659.25, 0.12, "triangle", 0.16, 0.08);
+        this.playTone(783.99, 0.14, "triangle", 0.16, 0.16);
+        this.playTone(1046.5, 0.28, "triangle", 0.18, 0.24);
+      }
+
+      wrong() {
+        this.playTone(220, 0.18, "sawtooth", 0.12, 0);
+        this.playTone(165, 0.28, "sawtooth", 0.12, 0.14);
+      }
+
+      crash() {
+        this.playTone(140, 0.16, "square", 0.15, 0);
+        this.playTone(95, 0.24, "sawtooth", 0.14, 0.07);
+      }
+
+      move() {
+        this.playTone(420, 0.05, "sine", 0.06, 0);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    // =========================================================
+    // 3. DOM 元素與遊戲常數
+    // =========================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("scoreEl");
+    const livesEl = document.getElementById("livesEl");
+    const comboEl = document.getElementById("comboEl");
+    const quizCountEl = document.getElementById("quizCountEl");
+    const soundBtn = document.getElementById("soundBtn");
+
+    const quizBanner = document.getElementById("quizBanner");
+    const timerBadge = document.getElementById("timerBadge");
+    const quizQuestion = document.getElementById("quizQuestion");
+    const quizProgressFill = document.getElementById("quizProgressFill");
+
+    const startOverlay = document.getElementById("startOverlay");
+    const endOverlay = document.getElementById("endOverlay");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const leftBtn = document.getElementById("leftBtn");
+    const rightBtn = document.getElementById("rightBtn");
+
+    const finalScoreEl = document.getElementById("finalScore");
+    const finalCorrectEl = document.getElementById("finalCorrect");
+    const finalPizzasEl = document.getElementById("finalPizzas");
+    const finalMaxComboEl = document.getElementById("finalMaxCombo");
+    const endSubtitleEl = document.getElementById("endSubtitle");
+
+    const QUIZ_DURATION = 15.0; // 每題 15 秒倒數
+
+    // =========================================================
+    // 4. 遊戲狀態
+    // =========================================================
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+
+    const state = {
+      running: false,
+      lastTime: 0,
+      score: 0,
+      lives: 3,
+      maxLives: 3,
+      combo: 0,
+      maxCombo: 0,
+      pizzasCollected: 0,
+      quizAnswered: 0,
+      quizCorrect: 0,
+
+      lane: 1,         // 0: 左, 1: 中, 2: 右
+      visualLane: 1,   // 平滑插值用
+
+      distance: 0,
+      roadOffset: 0,
+      baseSpeed: 360,
+      speedBoostTimer: 0,
+      invulnTimer: 0,
+      shakeTimer: 0,
+
+      spawnTimer: 1.0,
+      nextQuizDistance: 1200,
+      quizIndexPool: [],
+
+      activeQuiz: null, // { question, options, answer, z, resolved, timeLeft }
+      entities: [],     // { type: 'pizza' | 'obstacle', lane, z, hit }
+      particles: [],    // { x, y, vx, vy, color, size, life, maxLife }
+      floatingTexts: [] // { x, y, text, color, life, maxLife, scale }
+    };
+
+    // =========================================================
+    // 5. 畫布尺寸自適應
+    // =========================================================
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    // =========================================================
+    // 6. 透視投影工具函數（z: 0 在遠方地平線，z: 1 在玩家位置）
+    // =========================================================
+    function getRoadMetrics() {
+      const horizonY = height * 0.34;
+      const bottomY = height * 0.94;
+      const topWidth = Math.min(width * 0.22, 190);
+      const bottomWidth = Math.min(width * 0.88, 680);
+      const centerX = width * 0.5;
+      return { horizonY, bottomY, topWidth, bottomWidth, centerX };
+    }
+
+    function project(z, laneOffset = 0) {
+      const m = getRoadMetrics();
+      // 非線性透視讓近大遠小更自然
+      const p = Math.pow(Math.max(0, z), 1.65);
+      const y = m.horizonY + (m.bottomY - m.horizonY) * p;
+      const roadW = m.topWidth + (m.bottomWidth - m.topWidth) * p;
+      const laneW = roadW / 3;
+      const x = m.centerX + (laneOffset - 1) * laneW;
+      const scale = 0.26 + 0.92 * p;
+      return { x, y, roadW, laneW, scale };
+    }
+
+    // =========================================================
+    // 7. 遊戲控制與事件
+    // =========================================================
+    function updateHUD() {
+      scoreEl.textContent = Math.floor(state.score).toString();
+      comboEl.textContent = state.combo.toString();
+      quizCountEl.textContent = `${state.quizCorrect}/${state.quizAnswered}`;
+      livesEl.textContent = "❤️".repeat(Math.max(0, state.lives)) + "🖤".repeat(Math.max(0, state.maxLives - state.lives));
+    }
+
+    function changeLane(delta) {
+      if (!state.running) return;
+      const target = Math.max(0, Math.min(2, state.lane + delta));
+      if (target !== state.lane) {
+        state.lane = target;
+        sfx.move();
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!state.running) return;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        e.preventDefault();
+        changeLane(-1);
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        e.preventDefault();
+        changeLane(1);
+      }
+    });
+
+    leftBtn.addEventListener("click", () => changeLane(-1));
+    rightBtn.addEventListener("click", () => changeLane(1));
+
+    // 觸控滑動偵測
+    let touchStartX = null;
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 0) {
+        touchStartX = e.touches[0].clientX;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("touchend", (e) => {
+      if (touchStartX === null || !state.running) return;
+      const endX = e.changedTouches[0].clientX;
+      const diff = endX - touchStartX;
+      if (Math.abs(diff) > 28) {
+        changeLane(diff > 0 ? 1 : -1);
+      } else {
+        // 點擊左右半邊也能切換
+        if (endX < width * 0.45) changeLane(-1);
+        else if (endX > width * 0.55) changeLane(1);
+      }
+      touchStartX = null;
+    }, { passive: true });
+
+    soundBtn.addEventListener("click", () => {
+      const on = sfx.toggle();
+      soundBtn.textContent = on ? "🔊 音效：開" : "🔇 音效：關";
+    });
+
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+
+    // =========================================================
+    // 8. 題目抽樣與進度條
+    // =========================================================
+    function refillQuizPool() {
+      state.quizIndexPool = QUIZ_BANK.map((_, i) => i);
+      for (let i = state.quizIndexPool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.quizIndexPool[i], state.quizIndexPool[j]] = [state.quizIndexPool[j], state.quizIndexPool[i]];
+      }
+    }
+
+    function spawnQuiz() {
+      if (state.quizIndexPool.length === 0) refillQuizPool();
+      const idx = state.quizIndexPool.pop();
+      const q = QUIZ_BANK[idx];
+      state.activeQuiz = {
+        question: q.question,
+        options: q.options,
+        answer: q.answer,
+        z: 0,
+        resolved: false,
+        timeLeft: QUIZ_DURATION
+      };
+      quizQuestion.textContent = q.question;
+      quizBanner.classList.add("active");
+      updateQuizTimerUI(QUIZ_DURATION);
+    }
+
+    function hideQuizBanner() {
+      quizBanner.classList.remove("active");
+    }
+
+    function updateQuizTimerUI(timeLeft) {
+      const ratio = Math.max(0, Math.min(1, timeLeft / QUIZ_DURATION));
+      timerBadge.textContent = `${Math.max(0, timeLeft).toFixed(1)}s`;
+      quizProgressFill.style.width = `${ratio * 100}%`;
+
+      if (ratio > 0.5) {
+        quizProgressFill.style.background = "linear-gradient(90deg, #4A6B46, #7FA84B)";
+      } else if (ratio > 0.25) {
+        quizProgressFill.style.background = "linear-gradient(90deg, #F4B41A, #E68A2E)";
+      } else {
+        quizProgressFill.style.background = "linear-gradient(90deg, #D95D39, #E63946)";
+      }
+    }
+
+    // =========================================================
+    // 9. 特效工具（粒子與浮動文字）
+    // =========================================================
+    function spawnBurst(x, y, colors, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 90 + Math.random() * 200;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 60,
+          color: colors[i % colors.length],
+          size: 4 + Math.random() * 5,
+          life: 0,
+          maxLife: 0.45 + Math.random() * 0.35
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color = "#FFF8EE", scale = 1) {
+      state.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        scale,
+        life: 0,
+        maxLife: 1.05
+      });
+    }
+
+    // =========================================================
+    // 10. 開始與結束遊戲
+    // =========================================================
+    function startGame() {
+      sfx.ensureContext();
+      state.running = true;
+      state.lastTime = performance.now();
+      state.score = 0;
+      state.lives = 3;
+      state.combo = 0;
+      state.maxCombo = 0;
+      state.pizzasCollected = 0;
+      state.quizAnswered = 0;
+      state.quizCorrect = 0;
+
+      state.lane = 1;
+      state.visualLane = 1;
+      state.distance = 0;
+      state.roadOffset = 0;
+      state.baseSpeed = 360;
+      state.speedBoostTimer = 0;
+      state.invulnTimer = 0;
+      state.shakeTimer = 0;
+
+      state.spawnTimer = 0.8;
+      state.nextQuizDistance = 1000;
+      state.activeQuiz = null;
+      state.entities = [];
+      state.particles = [];
+      state.floatingTexts = [];
+      refillQuizPool();
+
+      hideQuizBanner();
+      updateHUD();
+      startOverlay.classList.add("hidden");
+      endOverlay.classList.add("hidden");
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+      state.running = false;
+      hideQuizBanner();
+
+      finalScoreEl.textContent = Math.floor(state.score).toString();
+      finalCorrectEl.textContent = `${state.quizCorrect} / ${state.quizAnswered}`;
+      finalPizzasEl.textContent = state.pizzasCollected.toString();
+      finalMaxComboEl.textContent = state.maxCombo.toString();
+
+      if (state.quizCorrect >= 5) {
+        endSubtitleEl.textContent = "Mamma Mia！你是義大利地理大師兼披薩外送傳奇！";
+      } else if (state.quizCorrect >= 2) {
+        endSubtitleEl.textContent = "很棒的義大利旅程！再騎一趟挑戰更高分吧！";
+      } else {
+        endSubtitleEl.textContent = "別氣餒，多看題目與義大利地名，下次一定更快更準！";
+      }
+
+      endOverlay.classList.remove("hidden");
+    }
+
+    // =========================================================
+    // 11. 遊戲邏輯更新
+    // =========================================================
+    function update(dt) {
+      const currentSpeed = state.baseSpeed + (state.speedBoostTimer > 0 ? 150 : 0);
+      if (state.speedBoostTimer > 0) state.speedBoostTimer -= dt;
+      if (state.invulnTimer > 0) state.invulnTimer -= dt;
+      if (state.shakeTimer > 0) state.shakeTimer -= dt;
+
+      // 緩慢提升基礎速度
+      state.baseSpeed = Math.min(540, state.baseSpeed + dt * 2.5);
+
+      // 道路前進
+      state.distance += currentSpeed * dt;
+      state.roadOffset = (state.roadOffset + currentSpeed * dt * 0.008) % 1;
+
+      // 車道平滑移動
+      state.visualLane += (state.lane - state.visualLane) * Math.min(1, dt * 15);
+
+      // 觸發地理題目
+      if (!state.activeQuiz && state.distance >= state.nextQuizDistance) {
+        spawnQuiz();
+      }
+
+      // 更新進行中的題目閘門
+      if (state.activeQuiz) {
+        const q = state.activeQuiz;
+        q.timeLeft -= dt;
+        // 閘門根據 15 秒倒數線性逼近玩家（z 從 0 到 1）
+        const progress = 1 - q.timeLeft / QUIZ_DURATION;
+        q.z = Math.min(1.15, progress);
+        updateQuizTimerUI(q.timeLeft);
+
+        if (!q.resolved && q.z >= 0.94) {
+          q.resolved = true;
+          state.quizAnswered += 1;
+          const playerPos = project(0.95, state.visualLane);
+
+          if (state.lane === q.answer) {
+            state.quizCorrect += 1;
+            state.combo += 1;
+            state.maxCombo = Math.max(state.maxCombo, state.combo);
+            const bonus = 250 + state.combo * 30;
+            state.score += bonus;
+            state.speedBoostTimer = 2.6;
+            sfx.correct();
+            spawnBurst(playerPos.x, playerPos.y - 30, ["#F4B41A", "#009246", "#FFF8EE", "#D95D39"], 24);
+            const praise = PRAISE_WORDS[Math.floor(Math.random() * PRAISE_WORDS.length)];
+            addFloatingText(playerPos.x, playerPos.y - 70, `${praise} +${bonus}`, "#F4B41A", 1.25);
+          } else {
+            state.combo = 0;
+            state.lives -= 1;
+            state.shakeTimer = 0.35;
+            state.invulnTimer = 1.0;
+            sfx.wrong();
+            spawnBurst(playerPos.x, playerPos.y - 30, ["#E63946", "#23272A"], 16);
+            addFloatingText(playerPos.x, playerPos.y - 70, `正確答案：${q.options[q.answer]}`, "#E63946", 1.15);
+            if (state.lives <= 0) {
+              updateHUD();
+              endGame();
+              return;
+            }
+          }
+          updateHUD();
+        }
+
+        if (q.z >= 1.12 || q.timeLeft <= -0.3) {
+          state.activeQuiz = null;
+          state.nextQuizDistance = state.distance + 1150;
+          hideQuizBanner();
+        }
+      }
+
+      // 生成披薩與路障（閘門接近時減少干擾）
+      state.spawnTimer -= dt;
+      const gateNear = state.activeQuiz && state.activeQuiz.z > 0.72;
+      if (state.spawnTimer <= 0 && !gateNear) {
+        const lane = Math.floor(Math.random() * 3);
+        const isPizza = Math.random() < 0.62;
+        state.entities.push({
+          type: isPizza ? "pizza" : "obstacle",
+          lane,
+          z: 0,
+          hit: false
+        });
+        state.spawnTimer = 0.72 + Math.random() * 0.65;
+      }
+
+      // 更新實體與碰撞偵測
+      const entitySpeed = (currentSpeed / 650);
+      for (let i = state.entities.length - 1; i >= 0; i--) {
+        const ent = state.entities[i];
+        ent.z += entitySpeed * dt;
+
+        if (!ent.hit && ent.z >= 0.88 && ent.z <= 0.99 && ent.lane === state.lane) {
+          ent.hit = true;
+          const pos = project(0.95, state.visualLane);
+
+          if (ent.type === "pizza") {
+            state.pizzasCollected += 1;
+            state.combo += 1;
+            state.maxCombo = Math.max(state.maxCombo, state.combo);
+            const pts = 50 + Math.min(state.combo, 10) * 5;
+            state.score += pts;
+            sfx.pizza();
+            spawnBurst(pos.x, pos.y - 25, ["#F4B41A", "#D95D39", "#FFF8EE"], 10);
+            addFloatingText(pos.x, pos.y - 55, `+${pts} 🍕`, "#FFF8EE", 1.0);
+            updateHUD();
+          } else if (ent.type === "obstacle" && state.invulnTimer <= 0) {
+            state.combo = 0;
+            state.lives -= 1;
+            state.shakeTimer = 0.3;
+            state.invulnTimer = 1.1;
+            sfx.crash();
+            spawnBurst(pos.x, pos.y - 25, ["#D95D39", "#23272A", "#F4B41A"], 16);
+            addFloatingText(pos.x, pos.y - 60, "Ouch! -1 ❤️", "#E63946", 1.15);
+            updateHUD();
+            if (state.lives <= 0) {
+              endGame();
+              return;
+            }
+          }
+        }
+
+        if (ent.z > 1.12) {
+          state.entities.splice(i, 1);
+        }
+      }
+
+      // 更新粒子
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.life += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 320 * dt;
+        if (p.life >= p.maxLife) state.particles.splice(i, 1);
+      }
+
+      // 更新浮動文字
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const t = state.floatingTexts[i];
+        t.life += dt;
+        t.y -= 52 * dt;
+        if (t.life >= t.maxLife) state.floatingTexts.splice(i, 1);
+      }
+    }
+
+    // =========================================================
+    // 12. 畫面繪製
+    // =========================================================
+    function drawBackground() {
+      const m = getRoadMetrics();
+
+      // 暖陽與天空
+      const sunX = width * 0.82;
+      const sunY = height * 0.16;
+      const sunGrad = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 85);
+      sunGrad.addColorStop(0, "rgba(255, 248, 200, 1)");
+      sunGrad.addColorStop(0.5, "rgba(244, 180, 26, 0.55)");
+      sunGrad.addColorStop(1, "rgba(244, 180, 26, 0)");
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 85, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 遠方托斯卡尼山丘
+      ctx.fillStyle = "#88A86C";
+      ctx.beginPath();
+      ctx.moveTo(0, m.horizonY + 12);
+      ctx.quadraticCurveTo(width * 0.22, m.horizonY - 68, width * 0.48, m.horizonY - 8);
+      ctx.quadraticCurveTo(width * 0.76, m.horizonY - 76, width, m.horizonY + 6);
+      ctx.lineTo(width, height);
+      ctx.lineTo(0, height);
+      ctx.closePath();
+      ctx.fill();
+
+      // 近處橄欖綠草地
+      ctx.fillStyle = "#5F834F";
+      ctx.fillRect(0, m.horizonY, width, height - m.horizonY);
+
+      // 義大利石板路主體
+      ctx.fillStyle = "#D8CBB8";
+      ctx.beginPath();
+      ctx.moveTo(m.centerX - m.topWidth / 2, m.horizonY);
+      ctx.lineTo(m.centerX + m.topWidth / 2, m.horizonY);
+      ctx.lineTo(m.centerX + m.bottomWidth / 2, m.bottomY + 60);
+      ctx.lineTo(m.centerX - m.bottomWidth / 2, m.bottomY + 60);
+      ctx.closePath();
+      ctx.fill();
+
+      // 路緣紅白綠義大利條紋
+      const stripes = 14;
+      for (let i = 0; i < stripes; i++) {
+        const z1 = (i / stripes + state.roadOffset / stripes) % 1;
+        const z2 = Math.min(1, z1 + 1 / stripes);
+        if (z2 <= z1) continue;
+        const p1 = project(z1, 0);
+        const p2 = project(z2, 0);
+        const color = i % 3 === 0 ? "#009246" : i % 3 === 1 ? "#FFF8EE" : "#CE2B37";
+
+        ctx.fillStyle = color;
+        // 左側路緣
+        const l1 = m.centerX - p1.roadW / 2;
+        const l2 = m.centerX - p2.roadW / 2;
+        const bw1 = 8 * p1.scale;
+        const bw2 = 8 * p2.scale;
+        ctx.beginPath();
+        ctx.moveTo(l1 - bw1, p1.y);
+        ctx.lineTo(l1, p1.y);
+        ctx.lineTo(l2, p2.y);
+        ctx.lineTo(l2 - bw2, p2.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // 右側路緣
+        const r1 = m.centerX + p1.roadW / 2;
+        const r2 = m.centerX + p2.roadW / 2;
+        ctx.beginPath();
+        ctx.moveTo(r1, p1.y);
+        ctx.lineTo(r1 + bw1, p1.y);
+        ctx.lineTo(r2 + bw2, p2.y);
+        ctx.lineTo(r2, p2.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 車道虛線分隔線
+      ctx.strokeStyle = "rgba(255, 248, 238, 0.85)";
+      ctx.lineCap = "round";
+      for (const div of [-0.5, 0.5]) {
+        for (let i = 0; i < 10; i++) {
+          const z1 = (i / 10 + state.roadOffset / 10) % 1;
+          const z2 = Math.min(1, z1 + 0.055);
+          if (z2 <= z1) continue;
+          const p1 = project(z1, 1 + div);
+          const p2 = project(z2, 1 + div);
+          ctx.lineWidth = Math.max(2, 6 * p1.scale);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+      }
+
+      // 兩側托斯卡尼絲柏樹
+      for (let i = 0; i < 6; i++) {
+        const z = (i / 6 + state.roadOffset / 6) % 1;
+        const p = project(z, 0);
+        const treeH = 56 * p.scale;
+        const treeW = 18 * p.scale;
+        for (const side of [-1, 1]) {
+          const tx = m.centerX + side * (p.roadW / 2 + 38 * p.scale);
+          const ty = p.y;
+          ctx.fillStyle = "#5B3E26";
+          ctx.fillRect(tx - 3 * p.scale, ty - treeH * 0.25, 6 * p.scale, treeH * 0.28);
+          ctx.fillStyle = "#2F472C";
+          ctx.beginPath();
+          ctx.ellipse(tx, ty - treeH * 0.58, treeW * 0.55, treeH * 0.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawQuizGates() {
+      if (!state.activeQuiz) return;
+      const q = state.activeQuiz;
+      const z = q.z;
+      if (z < 0.05 || z > 1.08) return;
+
+      for (let lane = 0; lane < 3; lane++) {
+        const p = project(z, lane);
+        const gateW = p.laneW * 0.88;
+        const gateH = 82 * p.scale;
+        const x = p.x - gateW / 2;
+        const y = p.y - gateH;
+
+        // 閘門柱子
+        ctx.fillStyle = "#A93E20";
+        ctx.fillRect(x, y, Math.max(4, 8 * p.scale), gateH);
+        ctx.fillRect(x + gateW - Math.max(4, 8 * p.scale), y, Math.max(4, 8 * p.scale), gateH);
+
+        // 閘門答案牌
+        const bannerH = Math.max(22, 46 * p.scale);
+        ctx.fillStyle = "#FFFDF8";
+        ctx.strokeStyle = state.lane === lane ? "#F4B41A" : "#4A6B46";
+        ctx.lineWidth = Math.max(2, (state.lane === lane ? 5 : 3) * p.scale);
+
+        ctx.beginPath();
+        const r = Math.min(12 * p.scale, bannerH / 2);
+        ctx.roundRect(x - 2, y, gateW + 4, bannerH, r);
+        ctx.fill();
+        ctx.stroke();
+
+        // 選項文字
+        const fontSize = Math.max(11, Math.min(26, 22 * p.scale));
+        ctx.font = `800 ${fontSize}px "Noto Sans TC", sans-serif`;
+        ctx.fillStyle = "#23272A";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(q.options[lane], p.x, y + bannerH / 2);
+      }
+    }
+
+    function drawEntities() {
+      const sorted = [...state.entities].sort((a, b) => a.z - b.z);
+      for (const ent of sorted) {
+        if (ent.hit) continue;
+        const p = project(ent.z, ent.lane);
+
+        if (ent.type === "pizza") {
+          const size = 30 * p.scale;
+          const bob = Math.sin(performance.now() * 0.008 + ent.z * 10) * 6 * p.scale;
+          ctx.save();
+          ctx.translate(p.x, p.y - size * 0.7 + bob);
+          // 陰影
+          ctx.fillStyle = "rgba(35, 39, 42, 0.2)";
+          ctx.beginPath();
+          ctx.ellipse(0, size * 0.65 - bob, size * 0.5, size * 0.16, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // 披薩三角形
+          ctx.fillStyle = "#F4B41A";
+          ctx.beginPath();
+          ctx.moveTo(0, -size * 0.7);
+          ctx.lineTo(-size * 0.55, size * 0.45);
+          ctx.lineTo(size * 0.55, size * 0.45);
+          ctx.closePath();
+          ctx.fill();
+          // 餅皮
+          ctx.strokeStyle = "#C87D32";
+          ctx.lineWidth = Math.max(2, 6 * p.scale);
+          ctx.beginPath();
+          ctx.moveTo(-size * 0.55, size * 0.45);
+          ctx.lineTo(size * 0.55, size * 0.45);
+          ctx.stroke();
+          // 義式臘腸
+          ctx.fillStyle = "#D95D39";
+          ctx.beginPath();
+          ctx.arc(-size * 0.12, size * 0.15, size * 0.11, 0, Math.PI * 2);
+          ctx.arc(size * 0.15, size * 0.18, size * 0.1, 0, Math.PI * 2);
+          ctx.arc(0, -size * 0.18, size * 0.09, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          // 施工路障
+          const w = 52 * p.scale;
+          const h = 36 * p.scale;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.fillStyle = "rgba(35, 39, 42, 0.28)";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, w * 0.55, 8 * p.scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#D95D39";
+          ctx.strokeStyle = "#23272A";
+          ctx.lineWidth = Math.max(1.5, 2.5 * p.scale);
+          ctx.beginPath();
+          ctx.roundRect(-w / 2, -h, w, h * 0.72, 6 * p.scale);
+          ctx.fill();
+          ctx.stroke();
+
+          // 白色反光條
+          ctx.fillStyle = "#FFF8EE";
+          ctx.fillRect(-w * 0.36, -h * 0.8, w * 0.2, h * 0.32);
+          ctx.fillRect(w * 0.16, -h * 0.8, w * 0.2, h * 0.32);
+
+          // 腳架
+          ctx.fillStyle = "#4A4E52";
+          ctx.fillRect(-w * 0.4, -h * 0.28, 6 * p.scale, h * 0.28);
+          ctx.fillRect(w * 0.4 - 6 * p.scale, -h * 0.28, 6 * p.scale, h * 0.28);
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawPlayer() {
+      const p = project(0.95, state.visualLane);
+      if (state.invulnTimer > 0 && Math.floor(state.invulnTimer * 14) % 2 === 0) {
+        return; // 無敵閃爍
+      }
+
+      const tilt = (state.lane - state.visualLane) * 0.35;
+      const bounce = Math.sin(performance.now() * 0.02) * (state.speedBoostTimer > 0 ? 4 : 2);
+
+      ctx.save();
+      ctx.translate(p.x, p.y - 6 + bounce);
+      ctx.rotate(tilt);
+
+      // 車底陰影
+      ctx.fillStyle = "rgba(35, 39, 42, 0.3)";
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 30, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 加速火焰特效
+      if (state.speedBoostTimer > 0) {
+        ctx.fillStyle = "#F4B41A";
+        ctx.beginPath();
+        ctx.moveTo(-10, -4);
+        ctx.lineTo(10, -4);
+        ctx.lineTo(0, 26 + Math.random() * 14);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 紅色偉士牌車尾與車身
+      ctx.fillStyle = "#E63946";
+      ctx.strokeStyle = "#8D1B24";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-22, -46, 44, 48, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      // 輪胎
+      ctx.fillStyle = "#23272A";
+      ctx.beginPath();
+      ctx.roundRect(-8, -10, 16, 20, 6);
+      ctx.fill();
+
+      // 披薩外送箱（奶油白 + 紅綠線條）
+      ctx.fillStyle = "#FFF8EE";
+      ctx.strokeStyle = "#4A6B46";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-20, -76, 40, 32, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#D95D39";
+      ctx.fillRect(-16, -64, 32, 6);
+
+      // 安全帽
+      ctx.fillStyle = "#F4B41A";
+      ctx.strokeStyle = "#23272A";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, -86, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawParticlesAndTexts() {
+      for (const p of state.particles) {
+        const alpha = 1 - p.life / p.maxLife;
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const t of state.floatingTexts) {
+        const alpha = 1 - t.life / t.maxLife;
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.font = `900 ${Math.round(22 * t.scale)}px "Noto Sans TC", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(35, 39, 42, 0.8)";
+        ctx.lineWidth = 5;
+        ctx.strokeText(t.text, t.x, t.y);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x, t.y);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function render() {
+      ctx.save();
+      if (state.shakeTimer > 0) {
+        const mag = state.shakeTimer * 18;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
+      ctx.clearRect(-20, -20, width + 40, height + 40);
+      drawBackground();
+      drawQuizGates();
+      drawEntities();
+      drawPlayer();
+      drawParticlesAndTexts();
+      ctx.restore();
+    }
+
+    // =========================================================
+    // 13. 主迴圈
+    // =========================================================
+    function gameLoop(now) {
+      if (!state.running) return;
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+      state.lastTime = now;
+
+      update(dt);
+      render();
+
+      if (state.running) {
+        requestAnimationFrame(gameLoop);
+      }
+    }
+
+    // 初始畫面預覽繪製
+    render();
+  </script>
+</body>
+</html>
